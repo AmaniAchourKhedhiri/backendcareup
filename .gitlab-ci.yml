@@ -1,0 +1,31 @@
+stages:
+  - build
+  - deploy
+
+build:
+  stage: build
+  image: docker:latest
+  services:
+    - docker:dind
+  script:
+    - docker rmi -f $(docker image list |grep -i "none"|awk "{print \$3}") || [[ $? -ne 1 ]] && echo "passed with error." || echo "passed successfully."
+    - echo ":)"
+    - CONTAINER_TEST_IMAGE=${CI_REGISTRY}/${CI_PROJECT_PATH}:$CI_COMMIT_SHORT_SHA
+    - echo "Tigtig25614541" | docker login -u anouarbensaad  $CI_REGISTRY --password-stdin
+    - "docker build -t ${CONTAINER_TEST_IMAGE} ."
+    - "docker push ${CONTAINER_TEST_IMAGE}"
+
+
+deploy:
+    stage: deploy
+    image: nginx
+    script:
+        - whoami
+        - apt update
+        - apt install -y git
+        - ssh-keygen -t rsa -f /root/.ssh/id_rsa -q -P ""
+        - '[[ -f /.dockerenv ]] && echo -e "Host *\n\tStrictHostKeyChecking no\n\n" > ~/.ssh/config'
+        - apt install sshpass -y
+        - CONTAINER_TEST_IMAGE=${CI_REGISTRY}/${CI_PROJECT_PATH}:$CI_COMMIT_SHORT_SHA
+        - sshpass -p "std@@out@@2022" ssh root@102.211.209.228 "docker pull $CONTAINER_TEST_IMAGE && docker service update --image $CONTAINER_TEST_IMAGE careup_backend"
+
